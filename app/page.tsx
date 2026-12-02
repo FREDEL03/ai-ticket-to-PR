@@ -72,10 +72,10 @@ export default function Home() {
   const recordingRef = useRef(false); // true from click until the recorder has fully stopped
   const sessionRef = useRef(0); // bumped by Clear so late recorder results are ignored
   const scanRef = useRef(0); // bumped to invalidate an in-flight scan
-  // Latched so deleting a trailing space doesn't flip layouts and remount the textarea mid-typing.
-  const [hasTyped, setHasTyped] = useState(false);
+  // Latched on Generate so editing the description afterwards doesn't flip back to one column.
+  const [hasScanned, setHasScanned] = useState(false);
 
-  const isTwoColumn = Boolean(image || loading || result || isTranscribing || hasTyped);
+  const isTwoColumn = Boolean(image || loading || result || isTranscribing || hasScanned);
 
   useEffect(() => {
     return () => {
@@ -143,7 +143,6 @@ export default function Home() {
 
           if (data.text) {
             setDescription((prev) => (prev ? `${prev.trim()} ${data.text} ` : `${data.text} `));
-            setHasTyped(true);
           }
         } catch (err) {
           if (session !== sessionRef.current) return;
@@ -220,7 +219,6 @@ export default function Home() {
 
   function handleDescriptionChange(value: string) {
     cancelScan();
-    if (/\S+\s/.test(value)) setHasTyped(true);
     setError("");
     setResult(null);
     setCopiedKey(null);
@@ -255,6 +253,7 @@ export default function Home() {
     }
 
     const scanId = ++scanRef.current;
+    setHasScanned(true);
     setLoading(true);
     setError("");
     setResult(null);
@@ -317,7 +316,7 @@ export default function Home() {
   function resetAll() {
     sessionRef.current++;
     cancelScan();
-    setHasTyped(false);
+    setHasScanned(false);
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.stop();
     }
