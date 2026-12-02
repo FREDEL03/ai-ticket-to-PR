@@ -465,7 +465,7 @@ export default function Home() {
                 type="button"
                 onClick={handleScan}
                 disabled={!description.trim() || loading}
-                className="mt-3 w-full h-10 rounded-lg bg-zinc-900 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                className="mt-3 w-full h-10 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-sm font-medium transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Generate PR Details
               </button>
