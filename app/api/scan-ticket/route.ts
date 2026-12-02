@@ -23,7 +23,12 @@ export async function POST(request: Request) {
       apiKey: process.env.GEMINI_API_KEY,
     });
 
-    const formData = await request.formData();
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json({ error: "Invalid form data." }, { status: 400 });
+    }
     const image = formData.get("image");
     const descriptionValue = formData.get("description");
     const description =
@@ -138,6 +143,10 @@ Example format (when ticket is PROD-109):
 
     const result = JSON.parse(text);
 
+    if (typeof result !== "object" || result === null) {
+      throw new Error("The AI returned an invalid result.");
+    }
+
     const fields = [
       "branchName",
       "commitMessage",
@@ -158,13 +167,8 @@ Example format (when ticket is PROD-109):
   } catch (error) {
     console.error("Ticket scan error:", error);
 
-    const message =
-      error instanceof Error ? error.message : "Unable to analyze the ticket.";
-
     return NextResponse.json(
-      {
-        error: message,
-      },
+      { error: "Unable to analyze the ticket. Please try again." },
       { status: 500 }
     );
   }

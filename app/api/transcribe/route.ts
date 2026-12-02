@@ -1,6 +1,9 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 
+const MAX_AUDIO_SIZE = 10 * 1024 * 1024;
+const ALLOWED_AUDIO_TYPES = ["audio/webm", "audio/mp4", "audio/ogg", "audio/wav"];
+
 export async function POST(request: Request) {
   try {
     if (!process.env.GEMINI_API_KEY) {
@@ -10,12 +13,33 @@ export async function POST(request: Request) {
       );
     }
 
-    const formData = await request.formData();
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json({ error: "Invalid form data." }, { status: 400 });
+    }
     const audio = formData.get("audio");
 
-    if (!(audio instanceof File)) {
+    if (!(audio instanceof File) || audio.size === 0) {
       return NextResponse.json(
         { error: "No audio recording provided." },
+        { status: 400 }
+      );
+    }
+
+    if (audio.size > MAX_AUDIO_SIZE) {
+      return NextResponse.json(
+        { error: "Audio recording must not exceed 10 MB." },
+        { status: 413 }
+      );
+    }
+
+    // Browsers send e.g. "audio/webm;codecs=opus"; strip the parameters before checking.
+    const mimeType = (audio.type || "audio/webm").split(";")[0].trim();
+    if (!ALLOWED_AUDIO_TYPES.includes(mimeType)) {
+      return NextResponse.json(
+        { error: "Unsupported audio format." },
         { status: 400 }
       );
     }
@@ -35,7 +59,7 @@ export async function POST(request: Request) {
           parts: [
             {
               inlineData: {
-                mimeType: audio.type || "audio/webm",
+                mimeType,
                 data: buffer.toString("base64"),
               },
             },
@@ -51,8 +75,9 @@ export async function POST(request: Request) {
       text: (response.text || "").trim(),
     });
   } catch (err) {
+    console.error("Transcribe error:", err);
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Voice transcription failed." },
+      { error: "Voice transcription failed. Please try again." },
       { status: 500 }
     );
   }

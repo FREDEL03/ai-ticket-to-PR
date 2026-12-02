@@ -44,10 +44,19 @@ const FIELDS: {
   },
 ];
 
+// Single-quote for POSIX shells so AI-generated text can't run `$(...)` or backticks when pasted.
+const shellQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
+
 export default function Home() {
-  const [image, setImage] = useState<File | null>(null);
+  // File and its preview URL live in one state so the URL is created/revoked in handlers, not effects.
+  const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
+  const image = picked?.file ?? null;
+  const preview = picked?.url ?? null;
+  function setImage(file: File | null) {
+    if (picked) URL.revokeObjectURL(picked.url);
+    setPicked(file ? { file, url: URL.createObjectURL(file) } : null);
+  }
   const [description, setDescription] = useState("");
-  const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<TicketResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -60,9 +69,13 @@ export default function Home() {
   const descTextareaRef = useRef<HTMLTextAreaElement>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const recordingRef = useRef(false); // true from click until the recorder has fully stopped
+  const sessionRef = useRef(0); // bumped by Clear so late recorder results are ignored
+  const scanRef = useRef(0); // bumped to invalidate an in-flight scan
+  // Latched so deleting a trailing space doesn't flip layouts and remount the textarea mid-typing.
+  const [hasTyped, setHasTyped] = useState(false);
 
-  const hasCompletedWord = /\S+\s/.test(description);
-  const isTwoColumn = Boolean(image || loading || result || isTranscribing || hasCompletedWord);
+  const isTwoColumn = Boolean(image || loading || result || isTranscribing || hasTyped);
 
   useEffect(() => {
     return () => {
@@ -73,9 +86,20 @@ export default function Home() {
   }, []);
 
   async function startRecording() {
+    if (recordingRef.current) return; // ignore double-clicks while the permission prompt is open
+    recordingRef.current = true;
     setError("");
+    const session = sessionRef.current;
+    let stream: MediaStream | undefined;
+    const stopTracks = () => stream?.getTracks().forEach((track) => track.stop());
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (session !== sessionRef.current) {
+        // Cleared while the permission prompt was open.
+        stopTracks();
+        recordingRef.current = false;
+        return;
+      }
       audioChunksRef.current = [];
 
       const recorder = new MediaRecorder(stream);
@@ -83,13 +107,26 @@ export default function Home() {
         if (e.data.size > 0) audioChunksRef.current.push(e.data);
       };
 
+      recorder.onerror = () => {
+        stopTracks();
+        recordingRef.current = false;
+        setIsRecording(false);
+        setError("Recording failed. Please try again.");
+      };
+
       recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
+        stopTracks();
+        recordingRef.current = false;
+        if (session !== sessionRef.current) return;
+
         const audioBlob = new Blob(audioChunksRef.current, {
           type: recorder.mimeType || "audio/webm",
         });
 
-        if (audioBlob.size === 0) return;
+        if (audioBlob.size === 0) {
+          setError("No audio captured.");
+          return;
+        }
 
         setIsTranscribing(true);
         try {
@@ -101,15 +138,18 @@ export default function Home() {
             body: fd,
           });
           const data = await res.json();
+          if (session !== sessionRef.current) return;
           if (!res.ok) throw new Error(data.error || "Failed to transcribe audio.");
 
           if (data.text) {
             setDescription((prev) => (prev ? `${prev.trim()} ${data.text} ` : `${data.text} `));
+            setHasTyped(true);
           }
         } catch (err) {
+          if (session !== sessionRef.current) return;
           setError(err instanceof Error ? err.message : "Voice transcription failed.");
         } finally {
-          setIsTranscribing(false);
+          if (session === sessionRef.current) setIsTranscribing(false);
         }
       };
 
@@ -117,8 +157,9 @@ export default function Home() {
       mediaRecorderRef.current = recorder;
       setIsRecording(true);
     } catch {
+      stopTracks();
+      recordingRef.current = false;
       setError("Microphone permission denied or not supported.");
-      setIsRecording(false);
     }
   }
 
@@ -148,25 +189,19 @@ export default function Home() {
     }
   }, [isTwoColumn, image]);
 
-  useEffect(() => {
-    if (!image) {
-      setPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(image);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [image]);
+  function cancelScan() {
+    scanRef.current++;
+    setLoading(false);
+  }
 
   function validateAndSetFile(file?: File) {
+    // Cancelled file dialog or non-file drag: keep the current image.
+    if (!file) return;
+
+    cancelScan();
     setError("");
     setResult(null);
     setCopiedKey(null);
-
-    if (!file) {
-      setImage(null);
-      return;
-    }
 
     const allowed = ["image/jpeg", "image/png", "image/webp"];
     if (!allowed.includes(file.type)) {
@@ -184,6 +219,8 @@ export default function Home() {
   }
 
   function handleDescriptionChange(value: string) {
+    cancelScan();
+    if (/\S+\s/.test(value)) setHasTyped(true);
     setError("");
     setResult(null);
     setCopiedKey(null);
@@ -217,6 +254,7 @@ export default function Home() {
       return;
     }
 
+    const scanId = ++scanRef.current;
     setLoading(true);
     setError("");
     setResult(null);
@@ -233,6 +271,7 @@ export default function Home() {
       });
 
       const data = await res.json();
+      if (scanId !== scanRef.current) return; // cleared or edited while scanning
       if (!res.ok) {
         throw new Error(data.error || "Unable to analyze ticket.");
       }
@@ -246,9 +285,10 @@ export default function Home() {
         commitMessage: cleanCommit,
       });
     } catch (err) {
+      if (scanId !== scanRef.current) return;
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
-      setLoading(false);
+      if (scanId === scanRef.current) setLoading(false);
     }
   }
 
@@ -275,6 +315,9 @@ export default function Home() {
   }
 
   function resetAll() {
+    sessionRef.current++;
+    cancelScan();
+    setHasTyped(false);
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.stop();
     }
@@ -345,6 +388,14 @@ export default function Home() {
             <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs p-6">
               <label
                 htmlFor="ticket-upload"
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
                 onDrop={handleDrop}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
@@ -637,10 +688,10 @@ export default function Home() {
                         onClick={() =>
                           copyText(
                             [
-                              `git checkout -b ${result.branchName}`,
+                              `git checkout -b ${shellQuote(result.branchName)}`,
                               `git add .`,
-                              `git commit -m "${result.commitMessage.replace(/"/g, '\\"')}"`,
-                              `git push -u origin ${result.branchName}`,
+                              `git commit -m ${shellQuote(result.commitMessage)}`,
+                              `git push -u origin ${shellQuote(result.branchName)}`,
                             ].join("\n"),
                             "git-commands"
                           )
