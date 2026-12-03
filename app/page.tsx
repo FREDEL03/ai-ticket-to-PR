@@ -18,27 +18,27 @@ const FIELDS: {
 }[] = [
   {
     key: "branchName",
-    label: "Branch Name",
+    label: "Branch name",
     description: "Git branch for your ticket (no prefix)",
     mono: true,
     rows: 1,
   },
   {
     key: "commitMessage",
-    label: "Commit Message",
+    label: "Commit message",
     description: "Direct commit message (no prefix)",
     mono: true,
     rows: 2,
   },
   {
     key: "prTitle",
-    label: "PR Title",
+    label: "PR title",
     description: "Concise summary for review",
     rows: 1,
   },
   {
     key: "prDescription",
-    label: "PR Description",
+    label: "PR description",
     description: "Markdown overview and test plan",
     rows: 7,
   },
@@ -46,6 +46,71 @@ const FIELDS: {
 
 // Single-quote for POSIX shells so AI-generated text can't run `$(...)` or backticks when pasted.
 const shellQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
+
+function Icon({ children }: { children: React.ReactNode }) {
+  return (
+    <svg
+      className="h-4 w-4 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const CopyIcon = () => (
+  <Icon>
+    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </Icon>
+);
+const CheckIcon = () => (
+  <Icon>
+    <polyline points="20 6 9 17 4 12" />
+  </Icon>
+);
+const MicIcon = () => (
+  <Icon>
+    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+    <line x1="12" y1="19" x2="12" y2="22" />
+  </Icon>
+);
+const UploadIcon = () => (
+  <Icon>
+    <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+    <path d="M12 12v9" />
+    <path d="m16 16-4-4-4 4" />
+  </Icon>
+);
+const TerminalIcon = () => (
+  <Icon>
+    <polyline points="4 17 10 11 4 5" />
+    <line x1="12" y1="19" x2="20" y2="19" />
+  </Icon>
+);
+const SpinnerIcon = () => (
+  <svg className="h-4 w-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />
+    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+  </svg>
+);
+
+const CARD = "rounded-xl border border-line bg-card p-5";
+const FIELD =
+  "w-full rounded-lg border border-line bg-page p-3 text-sm text-fg outline-none placeholder:text-fg3 focus:border-fg3 resize-y";
+const BTN_PRIMARY =
+  "inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-fg px-4 text-sm font-medium text-page hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+const BTN_SMALL =
+  "inline-flex h-8 items-center gap-2 rounded-lg border border-line bg-raised px-3 text-xs font-medium text-fg hover:border-fg3 disabled:cursor-not-allowed disabled:opacity-50";
+const BTN_TERMINAL =
+  "inline-flex h-8 items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 text-xs font-medium text-[#ededed] hover:bg-white/10";
 
 export default function Home() {
   // File and its preview URL live in one state so the URL is created/revoked in handlers, not effects.
@@ -329,34 +394,48 @@ export default function Home() {
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
+  const voiceButton = (
+    <button type="button" onClick={toggleVoice} disabled={isTranscribing} className={BTN_SMALL}>
+      {isRecording ? <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-danger" /> : <MicIcon />}
+      {isRecording ? "Stop recording" : isTranscribing ? "Transcribing" : "Speak"}
+    </button>
+  );
+
+  const copyButton = (copied: boolean, onClick: () => void, label: string, className = BTN_SMALL) => (
+    <button type="button" onClick={onClick} className={`${className} ${copied ? "text-accent!" : ""}`}>
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      <span>{copied ? "Copied" : label}</span>
+    </button>
+  );
+
+  const errorBox = error && (
+    <div className="mt-4 rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger">{error}</div>
+  );
+
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col justify-between">
-      {/* Top Navigation */}
-      <header className="sticky top-0 z-20 border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 flex items-center justify-center font-semibold text-sm shadow-xs">
-              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+    <div className="flex min-h-screen flex-col bg-page text-fg">
+      <header className="sticky top-0 z-20 border-b border-line bg-page">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-6">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-fg text-page">
+              <Icon>
                 <circle cx="18" cy="18" r="3" />
                 <circle cx="6" cy="6" r="3" />
                 <path d="M13 6h3a2 2 0 0 1 2 2v7" />
                 <line x1="6" y1="9" x2="6" y2="21" />
-              </svg>
+              </Icon>
             </div>
-            <span className="font-semibold text-sm tracking-tight">AI Ticket-to-PR</span>
+            <span className="text-base font-medium">AI Ticket-to-PR</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Gemini 2.5 Flash
-            </span>
-          </div>
+          <span className="inline-flex items-center gap-2 font-mono text-xs text-fg3">
+            <span className="h-2 w-2 rounded-full bg-accent" />
+            Gemini 2.5 Flash
+          </span>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto w-full px-4 py-8 flex-1">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
         <input
           ref={fileInputRef}
           type="file"
@@ -367,24 +446,15 @@ export default function Home() {
         />
 
         {!isTwoColumn ? (
-          /* View 1: Centered Upload State (No Image) */
-          <div className="max-w-xl mx-auto pt-6 pb-12">
-            <div className="text-center mb-8">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60 mb-3">
-                <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z" />
-                </svg>
-                Automated Git Workflow
-              </div>
-              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                From ticket input to ready-to-merge PR
-              </h1>
-              <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                Upload any ticket from Jira, Linear, or GitHub. Instant branch names, commit messages, and PR descriptions.
+          <div className="mx-auto max-w-xl pb-12 pt-8">
+            <div className="mb-8">
+              <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">From ticket to ready-to-merge PR</h1>
+              <p className="mt-3 max-w-md text-sm leading-5 text-fg2">
+                Upload a ticket from Jira, Linear or GitHub, or describe it. You get a branch name, a commit message and a PR description.
               </p>
             </div>
 
-            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs p-6">
+            <div className={CARD}>
               <label
                 htmlFor="ticket-upload"
                 role="button"
@@ -398,110 +468,65 @@ export default function Home() {
                 onDrop={handleDrop}
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
-                className={`flex flex-col items-center justify-center border-2 border-dashed rounded-lg p-10 cursor-pointer transition-colors ${
-                  isDragging
-                    ? "border-blue-500 bg-blue-50/50 dark:bg-blue-950/20"
-                    : "border-zinc-300 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-600 bg-zinc-50/50 dark:bg-zinc-900/50"
+                className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed p-10 ${
+                  isDragging ? "border-fg3 bg-raised" : "border-fg3/50 bg-page hover:border-fg3"
                 }`}
               >
-                <div className="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-600 dark:text-zinc-400 mb-3 shadow-xs">
-                  <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                    <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
-                    <path d="M12 12v9" />
-                    <path d="m16 16-4-4-4 4" />
-                  </svg>
-                </div>
-                <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                  Click to upload or drag and drop
-                </p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  Supported formats: PNG, JPG, WebP up to 5 MB
-                </p>
+                <span className="mb-3 text-fg3">
+                  <UploadIcon />
+                </span>
+                <p className="text-sm font-medium">Upload or drop a ticket screenshot</p>
+                <p className="mt-1 text-xs text-fg3">PNG, JPG or WebP, up to 5 MB</p>
               </label>
 
-              <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-wider text-zinc-400">
-                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-                or describe it
-                <span className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+              <div className="my-5 flex items-center gap-3 text-xs text-fg3">
+                <span className="h-px flex-1 bg-line" />
+                Or describe it
+                <span className="h-px flex-1 bg-line" />
               </div>
+
               <div className="flex items-center justify-between">
-                <label htmlFor="ticket-description" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label htmlFor="ticket-description" className="text-sm font-medium">
                   Ticket description
                 </label>
-                <button
-                  type="button"
-                  onClick={toggleVoice}
-                  disabled={isTranscribing}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition ${
-                    isRecording
-                      ? "bg-red-500 text-white animate-pulse"
-                      : isTranscribing
-                      ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                      : "bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300"
-                  }`}
-                >
-                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                    <line x1="12" y1="19" x2="12" y2="22" />
-                  </svg>
-                  {isRecording
-                    ? "Recording... (Click to finish)"
-                    : isTranscribing
-                    ? "Transcribing with Gemini..."
-                    : "Speak"}
-                </button>
+                {voiceButton}
               </div>
               <textarea
                 id="ticket-description"
                 value={description}
                 onChange={(e) => handleDescriptionChange(e.target.value)}
-                placeholder="Describe what needs to be built or fixed..."
+                placeholder="What needs to be built or fixed"
                 rows={5}
                 maxLength={10000}
-                className="mt-1.5 w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-950/50 p-3 text-sm outline-none focus:border-zinc-400 focus:ring-1 focus:ring-zinc-300 resize-y"
+                className={`mt-2 ${FIELD}`}
               />
               <button
                 type="button"
                 onClick={handleScan}
                 disabled={!description.trim() || loading}
-                className="mt-3 w-full h-10 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-sm font-medium transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                className={`mt-4 ${BTN_PRIMARY}`}
               >
-                Generate PR Details
+                Generate PR details
               </button>
 
-              {error && (
-                <div className="mt-4 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-800 dark:text-red-300">
-                  {error}
-                </div>
-              )}
+              {errorBox}
             </div>
           </div>
         ) : (
-          /* View 2: Horizontal 2-Column Layout (Image or Description) */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Column: Ticket Preview & Controls */}
-            <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
-              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs p-4">
-                <div className="flex items-center justify-between pb-3 border-b border-zinc-100 dark:border-zinc-800">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-blue-600" />
-                    <h2 className="text-sm font-semibold">{image ? "Ticket Screenshot" : "Ticket Description"}</h2>
-                  </div>
-                  <div className="flex items-center gap-2">
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            <div className="space-y-4 lg:sticky lg:top-20 lg:col-span-5">
+              <div className={CARD}>
+                <div className="flex items-center justify-between border-b border-line pb-4">
+                  <h2 className="text-sm font-medium">{image ? "Ticket screenshot" : "Ticket description"}</h2>
+                  <div className="flex items-center gap-4 text-xs">
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition"
+                      className="text-fg2 hover:text-fg"
                     >
                       Change
                     </button>
-                    <span className="text-zinc-300 dark:text-zinc-700">|</span>
-                    <button
-                      type="button"
-                      onClick={resetAll}
-                      className="text-xs text-red-600 dark:text-red-400 hover:underline transition"
-                    >
+                    <button type="button" onClick={resetAll} className="text-fg2 hover:text-danger">
                       Clear
                     </button>
                   </div>
@@ -510,7 +535,8 @@ export default function Home() {
                 {image ? (
                   <>
                     {preview && (
-                      <div className="mt-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-950/5 dark:bg-zinc-950/50 p-2 overflow-hidden flex items-center justify-center max-h-[460px]">
+                      <div className="mt-4 flex max-h-[460px] items-center justify-center overflow-hidden rounded-lg border border-line bg-page p-2">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={preview}
                           alt="Ticket screenshot preview"
@@ -518,38 +544,16 @@ export default function Home() {
                         />
                       </div>
                     )}
-                    <div className="mt-3 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-                      <span className="truncate max-w-[220px] font-mono">{image.name}</span>
-                      <span>{(image.size / (1024 * 1024)).toFixed(2)} MB</span>
+                    <div className="mt-3 flex items-center justify-between text-xs text-fg3">
+                      <span className="max-w-[220px] truncate font-mono">{image.name}</span>
+                      <span className="font-mono tabular-nums">{(image.size / (1024 * 1024)).toFixed(2)} MB</span>
                     </div>
                   </>
                 ) : (
                   <>
-                    <div className="mt-3 flex items-center justify-between">
-                      <span className="text-xs text-zinc-500 dark:text-zinc-400">Describe or dictate</span>
-                      <button
-                        type="button"
-                        onClick={toggleVoice}
-                        disabled={isTranscribing}
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium transition ${
-                          isRecording
-                            ? "bg-red-500 text-white animate-pulse"
-                            : isTranscribing
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                            : "bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300"
-                        }`}
-                      >
-                        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-                          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                          <line x1="12" y1="19" x2="12" y2="22" />
-                        </svg>
-                        {isRecording
-                          ? "Recording... (Stop)"
-                          : isTranscribing
-                          ? "Transcribing..."
-                          : "Speak"}
-                      </button>
+                    <div className="mt-4 flex items-center justify-between">
+                      <span className="text-xs text-fg3">Type or dictate</span>
+                      {voiceButton}
                     </div>
                     <textarea
                       ref={descTextareaRef}
@@ -558,133 +562,75 @@ export default function Home() {
                       onChange={(e) => handleDescriptionChange(e.target.value)}
                       rows={10}
                       maxLength={10000}
-                      className="mt-1.5 w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/50 p-3 text-sm outline-none focus:border-zinc-400 focus:ring-1 focus:ring-zinc-300 resize-y"
+                      className={`mt-2 ${FIELD}`}
                     />
                   </>
                 )}
 
-                <button
-                  type="button"
-                  onClick={handleScan}
-                  disabled={loading}
-                  className="mt-4 w-full inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-900 text-sm font-medium transition-all shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                >
+                <button type="button" onClick={handleScan} disabled={loading} className={`mt-4 ${BTN_PRIMARY}`}>
                   {loading ? (
                     <>
-                      <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                      </svg>
-                      <span>Analyzing ticket with Gemini...</span>
+                      <SpinnerIcon />
+                      <span>Reading ticket</span>
                     </>
                   ) : (
-                    <>
-                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z" />
-                      </svg>
-                      <span>{result ? "Re-generate PR Details" : "Generate PR Details"}</span>
-                    </>
+                    <span>{result ? "Regenerate PR details" : "Generate PR details"}</span>
                   )}
                 </button>
 
                 {error && (
-                  <div className="mt-3 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-950/40 p-3 text-xs text-red-800 dark:text-red-300">
-                    <p className="font-semibold uppercase tracking-wider text-[10px]">Error</p>
-                    <p className="mt-0.5">{error}</p>
+                  <div className="mt-4 rounded-lg border border-danger/30 bg-danger/10 p-3 text-xs text-danger">
+                    {error}
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Right Column: Output / Review & Git Commands */}
-            <div className="lg:col-span-7 space-y-4">
+            <div className="space-y-4 lg:col-span-7">
               {loading && (
-                <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-4 shadow-xs">
-                  <div className="w-10 h-10 mx-auto rounded-full bg-blue-50 dark:bg-blue-950/60 flex items-center justify-center text-blue-600 dark:text-blue-400">
-                    <svg className="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                    </svg>
-                  </div>
+                <div className={`${CARD} flex items-center gap-3 p-8`}>
+                  <span className="text-fg3">
+                    <SpinnerIcon />
+                  </span>
                   <div>
-                    <h3 className="font-semibold text-sm">Reading Ticket</h3>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                      Gemini is generating branch name, commit message, and PR template...
-                    </p>
-                  </div>
-                  <div className="space-y-2 pt-2">
-                    <div className="h-10 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />
-                    <div className="h-16 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />
-                    <div className="h-28 bg-zinc-100 dark:bg-zinc-800 rounded animate-pulse" />
+                    <h3 className="text-sm font-medium">Reading ticket</h3>
+                    <p className="mt-1 text-xs text-fg3">Writing the branch name, commit message and PR description</p>
                   </div>
                 </div>
               )}
 
               {!loading && !result && (
-                <div className="rounded-xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white/50 dark:bg-zinc-900/50 p-12 text-center">
-                  <div className="w-10 h-10 mx-auto rounded-full bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-zinc-500 mb-3">
-                    <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <polyline points="4 17 10 11 4 5" />
-                      <line x1="12" y1="19" x2="20" y2="19" />
-                    </svg>
-                  </div>
-                  <h3 className="text-sm font-semibold">Ready to Generate</h3>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto mt-1">
-                    Click &quot;Generate PR Details&quot; on the left to analyze this ticket and produce your Git branch, commit, and PR template.
+                <div className="rounded-xl border border-dashed border-fg3/50 p-12 text-center">
+                  <span className="mb-3 inline-block text-fg3">
+                    <TerminalIcon />
+                  </span>
+                  <h3 className="text-sm font-medium">Nothing generated yet</h3>
+                  <p className="mx-auto mt-1 max-w-sm text-xs leading-4 text-fg3">
+                    Select Generate PR details to get a branch name, a commit message and a PR description for this ticket.
                   </p>
                 </div>
               )}
 
               {result && (
-                <div className="space-y-4 animate-in fade-in duration-300">
-                  {/* Top Bar */}
-                  <div className="flex items-center justify-between pb-1">
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center gap-2 text-xs text-accent">
+                        <span className="h-2 w-2 rounded-full bg-accent" />
                         Ready
                       </span>
-                      <h2 className="text-sm font-semibold">Review & Copy</h2>
+                      <h2 className="text-sm font-medium">Review and copy</h2>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={copyAll}
-                      className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-xs font-medium transition shadow-2xs"
-                    >
-                      {copiedKey === "all" ? (
-                        <>
-                          <svg className="w-3.5 h-3.5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                            <polyline points="20 6 9 17 4 12" />
-                          </svg>
-                          <span>Copied All</span>
-                        </>
-                      ) : (
-                        <>
-                          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                          </svg>
-                          <span>Copy All</span>
-                        </>
-                      )}
-                    </button>
+                    {copyButton(copiedKey === "all", copyAll, "Copy all")}
                   </div>
 
-                  {/* Terminal Git Commands */}
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-100 shadow-xs p-3.5">
-                    <div className="flex items-center justify-between gap-3 mb-2">
-                      <div className="flex items-center gap-2">
-                        <div className="flex gap-1">
-                          <span className="w-2 h-2 rounded-full bg-red-500/80" />
-                          <span className="w-2 h-2 rounded-full bg-yellow-500/80" />
-                          <span className="w-2 h-2 rounded-full bg-emerald-500/80" />
-                        </div>
-                        <span className="text-[11px] font-mono text-zinc-400">Git Terminal Commands</span>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() =>
+                  {/* The one rich moment: the commands, colored like a terminal. */}
+                  <div className="rounded-xl border border-line bg-[#0f0f10] p-4">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <span className="font-mono text-xs text-[#85858b]">Git commands</span>
+                      {copyButton(
+                        copiedKey === "git-commands",
+                        () =>
                           copyText(
                             [
                               `git checkout -b ${shellQuote(result.branchName)}`,
@@ -693,105 +639,53 @@ export default function Home() {
                               `git push -u origin ${shellQuote(result.branchName)}`,
                             ].join("\n"),
                             "git-commands"
-                          )
-                        }
-                        className={`inline-flex items-center gap-1.5 h-6 px-2 rounded text-[11px] font-medium transition border shadow-2xs ${
-                          copiedKey === "git-commands"
-                            ? "bg-emerald-950/80 border-emerald-500 text-emerald-300"
-                            : "border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
-                        }`}
-                      >
-                        {copiedKey === "git-commands" ? (
-                          <>
-                            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <svg className="w-3 h-3 text-zinc-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                            </svg>
-                            <span>Copy Commands</span>
-                          </>
-                        )}
-                      </button>
+                          ),
+                        "Copy commands",
+                        BTN_TERMINAL
+                      )}
                     </div>
 
-                    <pre className="font-mono text-xs text-emerald-400/95 bg-black/60 p-2.5 rounded-md overflow-x-auto leading-relaxed border border-zinc-800/80">
+                    <pre className="overflow-x-auto font-mono text-sm leading-6 text-[#a1a1a6]">
                       <code>
-                        <span className="text-zinc-500">$ </span>git checkout -b {result.branchName}{"\n"}
-                        <span className="text-zinc-500">$ </span>git add .{"\n"}
-                        <span className="text-zinc-500">$ </span>git commit -m &quot;{result.commitMessage}&quot;{"\n"}
-                        <span className="text-zinc-500">$ </span>git push -u origin {result.branchName}
+                        <span className="text-[#85858b]">$ </span>
+                        <span className="text-[#ededed]">git</span> checkout -b{" "}
+                        <span className="text-[#4cc38a]">{result.branchName}</span>
+                        {"\n"}
+                        <span className="text-[#85858b]">$ </span>
+                        <span className="text-[#ededed]">git</span> add .{"\n"}
+                        <span className="text-[#85858b]">$ </span>
+                        <span className="text-[#ededed]">git</span> commit -m{" "}
+                        <span className="text-[#4cc38a]">&quot;{result.commitMessage}&quot;</span>
+                        {"\n"}
+                        <span className="text-[#85858b]">$ </span>
+                        <span className="text-[#ededed]">git</span> push -u origin{" "}
+                        <span className="text-[#4cc38a]">{result.branchName}</span>
                       </code>
                     </pre>
                   </div>
 
-                  {/* Field Cards */}
-                  <div className="grid gap-3">
-                    {FIELDS.map((field) => {
-                      const isCopied = copiedKey === field.key;
-                      return (
-                        <div
-                          key={field.key}
-                          className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs p-3.5 transition-all hover:border-zinc-300 dark:hover:border-zinc-700"
-                        >
-                          <div className="flex items-center justify-between gap-3 mb-1.5">
-                            <div>
-                              <label
-                                htmlFor={field.key}
-                                className="text-[11px] font-semibold text-zinc-800 dark:text-zinc-200 uppercase tracking-wide"
-                              >
-                                {field.label}
-                              </label>
-                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                                {field.description}
-                              </p>
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => copyText(result[field.key], field.key)}
-                              className={`inline-flex items-center gap-1.5 h-6 px-2 rounded text-[11px] font-medium transition border shadow-2xs ${
-                                isCopied
-                                  ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 text-emerald-700 dark:text-emerald-300"
-                                  : "border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300"
-                              }`}
-                            >
-                              {isCopied ? (
-                                <>
-                                  <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-                                    <polyline points="20 6 9 17 4 12" />
-                                  </svg>
-                                  <span>Copied</span>
-                                </>
-                              ) : (
-                                <>
-                                  <svg className="w-3 h-3 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                                  </svg>
-                                  <span>Copy</span>
-                                </>
-                              )}
-                            </button>
+                  <div className="grid gap-4">
+                    {FIELDS.map((field) => (
+                      <div key={field.key} className={CARD}>
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                          <div>
+                            <label htmlFor={field.key} className="text-sm font-medium">
+                              {field.label}
+                            </label>
+                            <p className="text-xs text-fg3">{field.description}</p>
                           </div>
-
-                          <textarea
-                            id={field.key}
-                            value={result[field.key]}
-                            onChange={(e) => updateField(field.key, e.target.value)}
-                            rows={field.rows || 2}
-                            className={`w-full rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/50 p-2 text-xs text-zinc-900 dark:text-zinc-100 outline-none transition focus:border-zinc-400 dark:focus:border-zinc-600 focus:bg-white dark:focus:bg-zinc-900 focus:ring-1 focus:ring-zinc-300 dark:focus:ring-zinc-700 resize-y leading-relaxed ${
-                              field.mono ? "font-mono" : ""
-                            }`}
-                          />
+                          {copyButton(copiedKey === field.key, () => copyText(result[field.key], field.key), "Copy")}
                         </div>
-                      );
-                    })}
+
+                        <textarea
+                          id={field.key}
+                          value={result[field.key]}
+                          onChange={(e) => updateField(field.key, e.target.value)}
+                          rows={field.rows || 2}
+                          className={`${FIELD} leading-5 ${field.mono ? "font-mono" : ""}`}
+                        />
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -800,10 +694,7 @@ export default function Home() {
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="border-t border-zinc-200 dark:border-zinc-800 py-4 text-center text-xs text-zinc-500 dark:text-zinc-400">
-        AI Ticket-to-PR · Powered by Google Gemini
-      </footer>
+      <footer className="border-t border-line py-4 text-center text-xs text-fg3">Powered by Google Gemini</footer>
     </div>
   );
 }
